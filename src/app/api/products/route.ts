@@ -11,7 +11,7 @@ import {
   createProductRecord,
   readProductRecords,
 } from "@/lib/data-store";
-import { createLocalId } from "@/lib/local-json-store";
+import { createRecordId } from "@/lib/record-id";
 import { DuplicateRecordError } from "@/lib/duplicate-record";
 
 export async function GET(request: Request) {
@@ -58,11 +58,15 @@ export async function POST(request: Request) {
     if (parsed.data.sampleFile) {
       await assertSampleExists(parsed.data.sampleFile);
     }
+    for (const file of parsed.data.files ?? []) {
+      await assertSampleExists(file.url);
+    }
 
     const product = await createProductRecord({
-      _id: createLocalId(),
+      _id: createRecordId(),
       ...parsed.data,
       sampleFile: parsed.data.sampleFile ?? null,
+      files: parsed.data.files ?? [],
       createdAt: new Date(),
     });
     return apiSuccess({ item: await serializePublicProduct(product) }, 201);

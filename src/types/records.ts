@@ -25,8 +25,21 @@ export type ProductRecord = {
   category: string;
   image: string;
   sampleFile: string | null;
+  files?: ProductFileRecord[];
+  pricePaise?: number | null;
+  originalPricePaise?: number | null;
   isActive: boolean;
   createdAt: Date;
+};
+
+export type ProductFileRecord = {
+  id: string;
+  name: string;
+  url: string;
+  contentType?: string;
+  size?: number;
+  uploadedAt?: Date;
+  approvedSample: boolean;
 };
 
 export type DownloadRequestRecord = {
@@ -79,14 +92,3 @@ export type RateLimitRecord = {
   expiresAt: Date;
 };
 
-export type LocalStore = {
-  version: 1;
-  enquiries: EnquiryRecord[];
-  products: ProductRecord[];
-  downloadRequests: DownloadRequestRecord[];
-  admins: AdminRecord[];
-  adminSessions: AdminSessionRecord[];
-  services: ServiceRecord[];
-  siteContent: SiteContentRecord | null;
-  rateLimits: RateLimitRecord[];
-};

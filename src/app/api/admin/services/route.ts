@@ -7,7 +7,7 @@ import {
 import { parseJson } from "@/lib/parse-json";
 import { serviceInputSchema } from "@/utils/admin-schemas";
 import { serializeService } from "@/lib/api-serializers";
-import { createLocalId } from "@/lib/local-json-store";
+import { createRecordId } from "@/lib/record-id";
 import {
   createServiceRecord,
   readServiceRecords,
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
 
   try {
     const item = await createServiceRecord({
-      _id: createLocalId(),
+      _id: createRecordId(),
       ...parsed.data,
       createdAt: new Date(),
       updatedAt: new Date(),

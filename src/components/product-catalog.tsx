@@ -135,17 +135,64 @@ export default function ProductCatalog() {
               <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">
                 {product.description}
               </p>
-              <div className="mt-6 border-t border-slate-100 pt-4">
-                {product.sampleAvailable ? (
-                  <DownloadSampleDialog product={product} />
-                ) : (
-                  <Link
-                    href="/contact#inquiry"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-[#087f75]"
-                  >
-                    Request details
-                  </Link>
+              {product.files.length > 0 && (
+                <p className="mt-3 text-[11px] leading-5 text-slate-500">
+                  Files:{" "}
+                  {product.files
+                    .map((file) => `${file.name} (${file.format})`)
+                    .join(", ")}
+                </p>
+              )}
+              <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4 text-sm">
+                {product.originalPricePaise !== null && (
+                  <span className="text-slate-400 line-through">
+                    ₹{(product.originalPricePaise / 100).toLocaleString("en-IN")}
+                  </span>
                 )}
+                {product.pricePaise !== null ? (
+                  <span className="text-lg font-bold text-slate-950">
+                    ₹{(product.pricePaise / 100).toLocaleString("en-IN")}
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-500">Price not set</span>
+                )}
+                {product.discountPercent !== null && (
+                  <span className="rounded-full bg-rose-100 px-2.5 py-1 text-[10px] font-bold text-rose-700">
+                    {product.discountPercent}% OFF
+                  </span>
+                )}
+              </div>
+              <div className="mt-4 grid gap-2">
+                {product.pricePaise !== null && product.downloadAvailable ? (
+                  <Link
+                    href={`/products/${encodeURIComponent(product.id)}/payment`}
+                    className="inline-flex items-center justify-center rounded-full bg-[#087f75] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#05645d]"
+                  >
+                    Purchase Now - ₹{(product.pricePaise / 100).toLocaleString("en-IN")}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex items-center justify-center rounded-full bg-slate-300 px-4 py-2.5 text-xs font-semibold text-white"
+                    title={
+                      product.pricePaise === null
+                        ? "Set a product price in the admin panel before enabling purchase."
+                        : "Attach private downloadable files in the admin panel before enabling purchase."
+                    }
+                  >
+                    {product.pricePaise === null
+                      ? "Purchase Now - Price not set"
+                      : "Purchase Now - Files unavailable"}
+                  </button>
+                )}
+                <DownloadSampleDialog product={product} />
+                <Link
+                  href={`/products/${encodeURIComponent(product.id)}`}
+                  className="inline-flex items-center justify-center px-4 py-2 text-xs font-semibold text-[#087f75]"
+                >
+                  Read More Details
+                </Link>
               </div>
             </div>
           </article>

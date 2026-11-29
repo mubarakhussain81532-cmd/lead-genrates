@@ -20,8 +20,6 @@
 # production
 /build
 /.local-data/
-/data/*.json
-/data/*.tmp
 
 # misc
 .DS_Store

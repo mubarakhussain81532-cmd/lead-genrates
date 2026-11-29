@@ -13,6 +13,8 @@ const imageTypes = new Map<string, UploadFileDetails>([
 
 const sampleTypes = new Map<string, UploadFileDetails>([
   ["application/pdf", { extension: "pdf", maxBytes: 20 * 1024 * 1024 }],
+  ["text/csv", { extension: "csv", maxBytes: 20 * 1024 * 1024 }],
+  ["application/csv", { extension: "csv", maxBytes: 20 * 1024 * 1024 }],
   [
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     { extension: "xlsx", maxBytes: 20 * 1024 * 1024 },
@@ -87,6 +89,9 @@ export function matchesFileSignature(
 
   if (contentType === "application/pdf") {
     return String.fromCharCode(...bytes.slice(0, 5)) === "%PDF-";
+  }
+  if (contentType === "text/csv" || contentType === "application/csv") {
+    return bytes.length > 0 && !bytes.includes(0);
   }
   if (contentType === "application/vnd.ms-excel") {
     return (

@@ -43,9 +43,17 @@ export default function ContactInquiryForm() {
     setFeedback(null);
 
     try {
+      const payload = {
+        name: data.name.trim(),
+        email: data.email.trim(),
+        phone: data.phone.trim(),
+        company: data.company?.trim() ?? "",
+        service: data.service,
+        message: data.message.trim(),
+      };
       const response = await apiClient.post<{ message: string }>(
         "/contact",
-        data,
+        payload,
       );
       reset();
       setFeedback({ kind: "success", message: response.data.message });
@@ -99,6 +107,7 @@ export default function ContactInquiryForm() {
           </label>
           <input
             id="enquiry-name"
+            required
             autoComplete="name"
             className={inputClassName}
             placeholder="Your name"
@@ -137,6 +146,7 @@ export default function ContactInquiryForm() {
           <input
             id="enquiry-email"
             type="email"
+            required
             autoComplete="email"
             className={inputClassName}
             placeholder="you@company.com"
@@ -160,6 +170,7 @@ export default function ContactInquiryForm() {
           <input
             id="enquiry-phone"
             type="tel"
+            required
             autoComplete="tel"
             className={inputClassName}
             placeholder="+91 98765 43210"
@@ -182,6 +193,7 @@ export default function ContactInquiryForm() {
           </label>
           <select
             id="enquiry-service"
+            required
             className={inputClassName}
             defaultValue=""
             aria-invalid={Boolean(errors.service)}
@@ -218,6 +230,7 @@ export default function ContactInquiryForm() {
           </label>
           <textarea
             id="enquiry-message"
+            required
             rows={4}
             className={`${inputClassName} resize-y`}
             placeholder="Tell us about your audience, locations, and goals."

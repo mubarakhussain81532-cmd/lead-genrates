@@ -8,7 +8,7 @@ import {
   readSiteContentRecord,
   writeSiteContentRecord,
 } from "../src/lib/data-store";
-import { createLocalId } from "../src/lib/local-json-store";
+import { createRecordId } from "../src/lib/record-id";
 import { DuplicateRecordError } from "../src/lib/duplicate-record";
 
 loadEnvConfig(process.cwd());
@@ -27,7 +27,7 @@ async function main() {
     }
     try {
       await createServiceRecord({
-        _id: createLocalId(),
+        _id: createRecordId(),
         title: service.title,
         description: service.description,
         slug: service.slug,

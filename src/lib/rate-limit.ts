@@ -1,8 +1,7 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { updateLocalStore } from "@/lib/local-json-store";
-import { connectToDatabase, usesMongoDatabase } from "@/lib/mongodb";
+import { connectToDatabase } from "@/lib/mongodb";
 import { RateLimitModel } from "@/models/rate-limit";
 
 type RateLimitResult = {
@@ -37,63 +36,42 @@ export async function checkRateLimit(
   const key = createHash("sha256")
     .update(`${scope}:${getClientAddress(request)}:${bucket}`)
     .digest("hex");
-  let hits: number;
-  if (usesMongoDatabase()) {
-    await connectToDatabase();
-    let updated;
-    try {
-      updated = await RateLimitModel.findOneAndUpdate(
-        { key },
-        {
-          $inc: { hits: 1 },
-          $setOnInsert: { expiresAt: new Date(bucketEnd + windowMs) },
-        },
-        { upsert: true, new: true, runValidators: true },
-      )
-        .select({ hits: 1 })
-        .lean()
-        .exec();
-    } catch (error) {
-      if (
-        typeof error !== "object" ||
-        error === null ||
-        !("code" in error) ||
-        error.code !== 11000
-      ) {
-        throw error;
-      }
-      updated = await RateLimitModel.findOneAndUpdate(
-        { key },
-        { $inc: { hits: 1 } },
-        { new: true },
-      )
-        .select({ hits: 1 })
-        .lean()
-        .exec();
+  await connectToDatabase();
+  let updated;
+  try {
+    updated = await RateLimitModel.findOneAndUpdate(
+      { key },
+      {
+        $inc: { hits: 1 },
+        $setOnInsert: { expiresAt: new Date(bucketEnd + windowMs) },
+      },
+      { upsert: true, new: true, runValidators: true },
+    )
+      .select({ hits: 1 })
+      .lean()
+      .exec();
+  } catch (error) {
+    if (
+      typeof error !== "object" ||
+      error === null ||
+      !("code" in error) ||
+      error.code !== 11000
+    ) {
+      throw error;
     }
-    if (!updated) {
-      throw new Error("Could not update the database rate limit counter.");
-    }
-    hits = updated.hits;
-  } else {
-    hits = await updateLocalStore((store) => {
-      store.rateLimits = store.rateLimits.filter(
-        (entry) => entry.expiresAt.getTime() > now,
-      );
-      const entry = store.rateLimits.find((item) => item.key === key);
-      if (entry) {
-        entry.hits += 1;
-        return entry.hits;
-      }
-
-      store.rateLimits.push({
-        key,
-        hits: 1,
-        expiresAt: new Date(bucketEnd + windowMs),
-      });
-      return 1;
-    });
+    updated = await RateLimitModel.findOneAndUpdate(
+      { key },
+      { $inc: { hits: 1 } },
+      { new: true },
+    )
+      .select({ hits: 1 })
+      .lean()
+      .exec();
   }
+  if (!updated) {
+    throw new Error("Could not update the database rate limit counter.");
+  }
+  const hits = updated.hits;
 
   return {
     allowed: hits <= maxHits,

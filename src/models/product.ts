@@ -1,5 +1,18 @@
 import { model, models, Schema, type Model } from "mongoose";
-import type { ProductRecord } from "@/types/local-store";
+import type { ProductFileRecord, ProductRecord } from "@/types/records";
+
+const productFileSchema = new Schema<ProductFileRecord>(
+  {
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+    url: { type: String, required: true },
+    contentType: { type: String },
+    size: { type: Number },
+    uploadedAt: { type: Date },
+    approvedSample: { type: Boolean, required: true, default: false },
+  },
+  { _id: false },
+);
 
 const productSchema = new Schema<ProductRecord>(
   {
@@ -9,6 +22,9 @@ const productSchema = new Schema<ProductRecord>(
     category: { type: String, required: true },
     image: { type: String, required: true },
     sampleFile: { type: String, default: null },
+    files: { type: [productFileSchema], default: [] },
+    pricePaise: { type: Number, min: 1, default: null },
+    originalPricePaise: { type: Number, min: 1, default: null },
     isActive: { type: Boolean, required: true, default: true },
     createdAt: { type: Date, required: true, default: Date.now },
   },

@@ -6,7 +6,7 @@ import { getSmtpEnv } from "@/lib/env";
 import { sendEnquiryNotification } from "@/lib/enquiry-email";
 import { parseJson } from "@/lib/parse-json";
 import { createSubmissionRecord } from "@/lib/data-store";
-import { createSubmissionId } from "@/lib/submission-json-store";
+import { createRecordId } from "@/lib/record-id";
 import type { EnquirySubmission } from "@/types/submissions";
 import { enquirySchema } from "@/utils/enquiry-schema";
 import type { SubmissionCollectionName } from "@/types/submissions";
@@ -32,7 +32,7 @@ export async function submitPublicEnquiry(
     }
 
     const enquiry: EnquirySubmission = {
-      id: createSubmissionId(),
+      id: createRecordId(),
       name: parsed.data.name,
       email: parsed.data.email.toLowerCase(),
       phone: parsed.data.phone,

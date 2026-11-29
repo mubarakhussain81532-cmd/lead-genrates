@@ -1,5 +1,5 @@
 import { model, models, Schema, type Model } from "mongoose";
-import type { RateLimitRecord } from "@/types/local-store";
+import type { RateLimitRecord } from "@/types/records";
 
 const rateLimitSchema = new Schema<RateLimitRecord>(
   {

@@ -5,8 +5,13 @@ import type {
   EnquiryRecord,
   ProductRecord,
   ServiceRecord,
-} from "@/types/local-store";
+} from "@/types/records";
 import type { EnquirySubmission } from "@/types/submissions";
+import {
+  getProductFiles,
+  hasPrivateProductFiles,
+  hasSafeProductSample,
+} from "@/lib/product-files";
 
 export function serializeEnquiry(enquiry: EnquiryRecord) {
   return {
@@ -37,22 +42,62 @@ export function serializeSubmissionEnquiry(enquiry: EnquirySubmission) {
 }
 
 export async function serializePublicProduct(product: ProductRecord) {
+  const files = getProductFiles(product);
+  const discountPercent =
+    product.pricePaise &&
+    product.originalPricePaise &&
+    product.originalPricePaise > product.pricePaise
+      ? Math.round(
+          ((product.originalPricePaise - product.pricePaise) /
+            product.originalPricePaise) *
+            100,
+        )
+      : null;
   return {
     id: product._id.toString(),
     name: product.name,
     description: product.description,
     category: product.category,
     image: await createPublicProductImageUrl(product.image),
-    sampleAvailable: Boolean(product.sampleFile),
+    files: files.map((file) => ({
+      id: file.id,
+      name: file.name,
+      format: file.name.split(".").at(-1)?.toUpperCase() ?? "FILE",
+      ...(file.contentType ? { contentType: file.contentType } : {}),
+      ...(file.size !== undefined ? { size: file.size } : {}),
+      ...(file.uploadedAt
+        ? { uploadedAt: file.uploadedAt.toISOString() }
+        : {}),
+      approvedSample: file.approvedSample,
+    })),
+    pricePaise: product.pricePaise ?? null,
+    originalPricePaise: product.originalPricePaise ?? null,
+    discountPercent,
+    sampleAvailable: hasSafeProductSample(product),
+    downloadAvailable: hasPrivateProductFiles(product),
     isActive: product.isActive,
     createdAt: product.createdAt.toISOString(),
   };
 }
 
 export async function serializeAdminProduct(product: ProductRecord) {
+  const files = getProductFiles(product);
   return {
     ...(await serializePublicProduct(product)),
     isActive: product.isActive,
+    files: files.map((file) => ({
+      id: file.id,
+      name: file.name,
+      url: file.url,
+      format: file.name.split(".").at(-1)?.toUpperCase() ?? "FILE",
+      ...(file.contentType ? { contentType: file.contentType } : {}),
+      ...(file.size !== undefined ? { size: file.size } : {}),
+      ...(file.uploadedAt
+        ? { uploadedAt: file.uploadedAt.toISOString() }
+        : {}),
+      approvedSample: file.approvedSample,
+      downloadUrl: `/api/admin/products/${encodeURIComponent(product._id)}/files/${encodeURIComponent(file.id)}`,
+    })),
   };
 }
 

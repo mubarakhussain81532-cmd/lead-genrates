@@ -18,22 +18,61 @@ import {
   adminTextareaClass,
 } from "@/components/admin/admin-ui";
 import { apiClient } from "@/lib/axios";
+import type { AdminProduct, AdminProductFile } from "@/types/api";
 
 const productEditorSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
     description: z.string().trim().min(10).max(2000),
     category: z.string().trim().min(2).max(80),
+    price: z.string().regex(/^\d{0,8}(?:\.\d{0,2})?$/, "Enter a valid product price."),
+    originalPrice: z
+      .string()
+      .regex(/^\d{0,8}(?:\.\d{0,2})?$/, "Enter a valid original price."),
     isActive: z.boolean(),
+  })
+  .superRefine((values, context) => {
+    if (values.price && Number(values.price) <= 0) {
+      context.addIssue({
+        code: "custom",
+        path: ["price"],
+        message: "Product price must be greater than zero.",
+      });
+    }
+    if (values.originalPrice && Number(values.originalPrice) <= 0) {
+      context.addIssue({
+        code: "custom",
+        path: ["originalPrice"],
+        message: "Original price must be greater than zero.",
+      });
+    }
+    if (
+      values.price &&
+      values.originalPrice &&
+      Number(values.originalPrice) < Number(values.price)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["originalPrice"],
+        message: "Original price must be at least the product price.",
+      });
+    }
   })
   .strict();
 
 type ProductValues = z.infer<typeof productEditorSchema>;
-type ProductItem = ProductValues & {
+type ProductItem = AdminProduct & {
+  files: AdminProductFile[];
+};
+type ProductFileInput = {
   id: string;
-  image: string;
-  sampleAvailable: boolean;
-  createdAt: string;
+  name: string;
+  url: string;
+  contentType?: string;
+  size?: number;
+  uploadedAt?: string;
+  approvedSample: boolean;
+  downloadUrl?: string;
 };
 type ProductList = {
   items: ProductItem[];
@@ -54,6 +93,23 @@ function getError(error: unknown): string {
     typeof error.response.data.error === "string"
   ) return error.response.data.error;
   return "The product operation could not be completed.";
+}
+
+function priceToPaise(value: string): number | null {
+  return value ? Math.round(Number(value) * 100) : null;
+}
+
+function priceFromPaise(value: number | null): string {
+  return value === null ? "" : (value / 100).toFixed(2).replace(/\.00$/, "");
+}
+
+function formatFileSize(size?: number): string {
+  if (size === undefined) {
+    return "Size unavailable";
+  }
+  return size < 1024 * 1024
+    ? `${Math.max(1, Math.round(size / 1024))} KB`
+    : `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export default function ProductManagement() {
@@ -150,12 +206,12 @@ export default function ProductManagement() {
           </select>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left">
+          <table className="w-full min-w-[860px] text-left">
             <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
               <tr>
                 <th className="px-5 py-3.5">Product</th>
                 <th className="px-5 py-3.5">Category</th>
-                <th className="px-5 py-3.5">Sample</th>
+                <th className="px-5 py-3.5">Files and price</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
@@ -173,7 +229,30 @@ export default function ProductManagement() {
                     </div>
                   </td>
                   <td className="px-5 py-4 text-xs text-slate-600">{item.category}</td>
-                  <td className="px-5 py-4 text-xs text-slate-600">{item.sampleAvailable ? "Available" : "Not added"}</td>
+                  <td className="px-5 py-4 text-xs text-slate-600">
+                    <p className="font-medium text-slate-700">
+                      {item.pricePaise === null
+                        ? "Price not set"
+                        : `₹${priceFromPaise(item.pricePaise)}`}
+                    </p>
+                    {item.files.length ? (
+                      <div className="mt-1 flex flex-col gap-1">
+                        {item.files.map((file) => (
+                          <a
+                            key={file.id}
+                            href={`/api/admin/products/${encodeURIComponent(item.id)}/files/${encodeURIComponent(file.id)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="max-w-[260px] truncate text-[11px] text-[#087f75] underline underline-offset-2"
+                          >
+                            {file.name} · {file.format} · {formatFileSize(file.size)}
+                          </a>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="mt-1 block text-[11px]">No files added</span>
+                    )}
+                  </td>
                   <td className="px-5 py-4"><StatusPill status={item.isActive ? "active" : "inactive"} /></td>
                   <td className="px-5 py-4">
                     <div className="flex justify-end gap-2">
@@ -239,8 +318,8 @@ function ProductEditor({
   onSaved: (message: string) => void;
 }) {
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [sampleFile, setSampleFile] = useState<File | null>(null);
-  const [removeSample, setRemoveSample] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<ProductFileInput[]>(item?.files ?? []);
   const [uploadError, setUploadError] = useState("");
   const [saving, setSaving] = useState(false);
   const {
@@ -254,39 +333,67 @@ function ProductEditor({
           name: item.name,
           description: item.description,
           category: item.category,
+          price: priceFromPaise(item.pricePaise),
+          originalPrice: priceFromPaise(item.originalPricePaise),
           isActive: item.isActive,
         }
-      : { name: "", description: "", category: "", isActive: true },
+      : {
+          name: "",
+          description: "",
+          category: "",
+          price: "",
+          originalPrice: "",
+          isActive: true,
+        },
   });
 
   async function upload(file: File, kind: "image" | "sample"): Promise<string> {
-    const { data: ticket } = await apiClient.post<{
+    const form = new FormData();
+    form.append("file", file);
+    const { data } = await apiClient.post<{
       key: string;
       url: string;
-      headers: Record<string, string>;
     }>(
       `/admin/uploads?kind=${kind}`,
-      { contentType: file.type, size: file.size },
-    );
-    const uploaded = await fetch(ticket.url, {
-      method: "PUT",
-      headers: ticket.headers,
-      body: file,
-    });
-    if (!uploaded.ok) {
-      throw new Error("The file could not be uploaded to private storage.");
-    }
-
-    const { data } = await apiClient.post<{ key: string }>(
-      "/admin/uploads/complete",
-      {
-        kind,
-        key: ticket.key,
-        contentType: file.type,
-        size: file.size,
-      },
+      form,
     );
     return data.key;
+  }
+
+  async function uploadProductFile(file: File): Promise<ProductFileInput> {
+    const form = new FormData();
+    form.append("file", file);
+    const { data } = await apiClient.post<{
+      file: ProductFileInput;
+    }>("/admin/uploads?kind=sample", form);
+    return data.file;
+  }
+
+  function removeFile(id: string) {
+    setFiles((current) => current.filter((file) => file.id !== id));
+  }
+
+  function updateApprovedSample(id: string, approvedSample: boolean) {
+    setFiles((current) =>
+      current.map((file) =>
+        file.id === id ? { ...file, approvedSample } : file,
+      ),
+    );
+  }
+
+  function addSelectedFiles(event: React.ChangeEvent<HTMLInputElement>) {
+    const incoming = Array.from(event.currentTarget.files ?? []);
+    const available = Math.max(
+      0,
+      20 - files.length - selectedFiles.length,
+    );
+    setSelectedFiles((current) => [...current, ...incoming.slice(0, available)]);
+    if (incoming.length > available) {
+      setUploadError("A product can contain up to 20 files.");
+    } else {
+      setUploadError("");
+    }
+    event.currentTarget.value = "";
   }
 
   async function save(values: ProductValues) {
@@ -295,12 +402,43 @@ function ProductEditor({
       setUploadError("Choose a product image before creating the listing.");
       return;
     }
+    if (!item && !values.price) {
+      setUploadError("Enter a product price before creating the listing.");
+      return;
+    }
     setSaving(true);
     try {
-      const payload: Record<string, unknown> = { ...values };
+      let nextFiles = [...files];
+      for (const selectedFile of selectedFiles) {
+        const uploaded = await uploadProductFile(selectedFile);
+        nextFiles = [...nextFiles, uploaded];
+        setFiles(nextFiles);
+        setSelectedFiles((current) =>
+          current.filter((file) => file !== selectedFile),
+        );
+      }
+
+      const payload: Record<string, unknown> = {
+        name: values.name,
+        description: values.description,
+        category: values.category,
+        isActive: values.isActive,
+        pricePaise: priceToPaise(values.price),
+        originalPricePaise: priceToPaise(values.originalPrice),
+        sampleFile: null,
+        files: nextFiles.map(
+          ({ id, name, url, contentType, size, uploadedAt, approvedSample }) => ({
+            id,
+            name,
+            url,
+            ...(contentType ? { contentType } : {}),
+            ...(size !== undefined ? { size } : {}),
+            ...(uploadedAt ? { uploadedAt } : {}),
+            approvedSample,
+          }),
+        ),
+      };
       if (imageFile) payload.image = await upload(imageFile, "image");
-      if (sampleFile) payload.sampleFile = await upload(sampleFile, "sample");
-      if (removeSample) payload.sampleFile = null;
       if (item) {
         await apiClient.patch(`/products/${item.id}`, payload);
       } else {
@@ -320,7 +458,7 @@ function ProductEditor({
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-7">
           <div>
             <h2 className="text-base font-semibold">{item ? "Edit database product" : "Add database product"}</h2>
-            <p className="mt-1 text-[11px] text-slate-500">Product files are uploaded to private object storage.</p>
+            <p className="mt-1 text-[11px] text-slate-500">Product files are uploaded securely to Cloudinary.</p>
           </div>
           <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Close editor"><X size={18} /></button>
         </div>
@@ -338,6 +476,31 @@ function ProductEditor({
             <textarea {...register("description")} className={adminTextareaClass} rows={4} />
           </FormField>
           <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Product price (INR)" error={errors.price?.message}>
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              inputMode="decimal"
+              {...register("price")}
+              className={adminInputClass}
+            />
+          </FormField>
+          <FormField
+            label="Original price (INR, optional)"
+            error={errors.originalPrice?.message}
+          >
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              inputMode="decimal"
+              {...register("originalPrice")}
+              className={adminInputClass}
+            />
+          </FormField>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
             <FormField label={item ? "Replace product image (optional)" : "Product image (JPEG, PNG, WebP; up to 5 MB)"}>
               <span className="flex min-h-11 items-center gap-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-normal text-slate-500">
                 <Upload size={15} />
@@ -345,19 +508,99 @@ function ProductEditor({
               </span>
               {imageFile && <span className="mt-1 block text-[10px] text-slate-500">{imageFile.name}</span>}
             </FormField>
-            <FormField label="Sample file (PDF, XLS, XLSX; up to 20 MB)">
+            <FormField label="Database files (CSV, PDF, XLS, XLSX; up to 20 MB each)">
               <span className="flex min-h-11 items-center gap-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-normal text-slate-500">
                 <Upload size={15} />
-                <input type="file" accept=".pdf,.xls,.xlsx,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { setSampleFile(event.target.files?.[0] ?? null); setRemoveSample(false); }} className="min-w-0 flex-1 text-[11px]" />
+                <input
+                  type="file"
+                  multiple
+                  accept=".csv,.pdf,.xls,.xlsx,text/csv,application/csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  onChange={addSelectedFiles}
+                  className="min-w-0 flex-1 text-[11px]"
+                />
               </span>
-              {sampleFile && <span className="mt-1 block text-[10px] text-slate-500">{sampleFile.name}</span>}
             </FormField>
           </div>
-          {item?.sampleAvailable && (
-            <label className="flex items-center gap-2 text-xs text-slate-600">
-              <input type="checkbox" checked={removeSample} onChange={(event) => setRemoveSample(event.target.checked)} />
-              Remove the current sample from this product
-            </label>
+          {(files.length > 0 || selectedFiles.length > 0) && (
+            <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+              <p className="text-xs font-semibold text-slate-700">
+                Product files ({files.length + selectedFiles.length})
+              </p>
+              {files.map((file) => (
+                <div
+                  key={file.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-medium text-slate-800">
+                      {file.name} · {file.name.split(".").at(-1)?.toUpperCase() ?? "FILE"}
+                    </span>
+                    <span className="block text-[10px] text-slate-500">
+                      {formatFileSize(file.size)}
+                      {file.uploadedAt
+                        ? ` · Uploaded ${new Date(file.uploadedAt).toLocaleDateString()}`
+                        : ""}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {file.name.split(".").at(-1)?.toLowerCase() === "pdf" && (
+                      <label className="flex items-center gap-1 text-[10px] text-slate-600">
+                        <input
+                          type="checkbox"
+                          checked={file.approvedSample}
+                          onChange={(event) =>
+                            updateApprovedSample(file.id, event.target.checked)
+                          }
+                        />
+                        Approved PDF sample
+                      </label>
+                    )}
+                    {file.downloadUrl ? (
+                      <a
+                        href={file.downloadUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[10px] font-semibold text-[#087f75] underline underline-offset-2"
+                      >
+                        View
+                      </a>
+                    ) : (
+                      <span className="text-[10px] text-slate-400">
+                        Available after save
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeFile(file.id)}
+                      aria-label={`Remove ${file.name}`}
+                      className="grid size-7 place-items-center rounded-md text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <X size={14} />
+                    </button>
+                  </span>
+                </div>
+              ))}
+              {selectedFiles.map((file) => (
+                <div
+                  key={`${file.name}-${file.lastModified}`}
+                  className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700"
+                >
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedFiles((current) =>
+                        current.filter((selected) => selected !== file),
+                      )
+                    }
+                    aria-label={`Remove ${file.name} from upload queue`}
+                    className="grid size-7 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
           <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
             <input type="checkbox" {...register("isActive")} className="size-4 accent-[#087f75]" />

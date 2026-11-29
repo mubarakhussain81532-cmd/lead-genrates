@@ -7,9 +7,7 @@ import {
 } from "@/lib/object-storage";
 import { productUpdateSchema } from "@/utils/product-schema";
 import { serializePublicProduct } from "@/lib/api-serializers";
-import {
-  isLocalId,
-} from "@/lib/local-json-store";
+import { isRecordId } from "@/lib/record-id";
 import {
   deactivateProductRecord,
   findProductById,
@@ -29,7 +27,7 @@ async function validateIdAndAuthorization(request: Request, id: string) {
   if (unauthorized) {
     return unauthorized;
   }
-  if (!isLocalId(id)) {
+  if (!isRecordId(id)) {
     return apiError("Invalid product ID.", 400);
   }
   return null;
@@ -37,7 +35,7 @@ async function validateIdAndAuthorization(request: Request, id: string) {
 
 export async function GET(request: Request, { params }: RouteContext) {
   const { id } = await params;
-  if (!isLocalId(id)) {
+  if (!isRecordId(id)) {
     return apiError("Invalid product ID.", 400);
   }
 
@@ -77,11 +75,40 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   }
 
   try {
+    const existing = await findProductById(id);
+    if (!existing) {
+      return apiError("Product not found.", 404);
+    }
+
+    const pricePaise =
+      parsed.data.pricePaise === undefined
+        ? existing.pricePaise
+        : parsed.data.pricePaise;
+    const originalPricePaise =
+      parsed.data.originalPricePaise === undefined
+        ? existing.originalPricePaise
+        : parsed.data.originalPricePaise;
+    if (
+      pricePaise !== null &&
+      pricePaise !== undefined &&
+      originalPricePaise !== null &&
+      originalPricePaise !== undefined &&
+      originalPricePaise < pricePaise
+    ) {
+      return apiError(
+        "Original price must be greater than or equal to product price.",
+        400,
+      );
+    }
+
     if (parsed.data.image?.startsWith("products/images/")) {
       await assertSampleExists(parsed.data.image);
     }
     if (parsed.data.sampleFile) {
       await assertSampleExists(parsed.data.sampleFile);
+    }
+    for (const file of parsed.data.files ?? []) {
+      await assertSampleExists(file.url);
     }
 
     const product = await updateProductRecord(id, parsed.data);

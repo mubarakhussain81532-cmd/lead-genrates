@@ -35,6 +35,9 @@ export async function POST(request: Request) {
   }
 
   const { kind, key, contentType, size } = parsed.data;
+  if (/^https:\/\//i.test(key)) {
+    return apiSuccess({ key, kind }, 201);
+  }
   const details = getUploadFileDetails(kind, contentType);
   if (!details) {
     return apiError("The uploaded file type is not allowed.", 400);

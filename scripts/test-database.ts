@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { connectToDatabase, usesMongoDatabase } from "../src/lib/mongodb";
+import { connectToDatabase } from "../src/lib/mongodb";
 import { getSiteUrl } from "../src/lib/site-url";
 import { AdminModel } from "../src/models/admin";
 import { AdminSessionModel } from "../src/models/admin-session";
@@ -11,6 +11,7 @@ import { ServiceModel } from "../src/models/service";
 
 const environmentKeys = [
   "MONGODB_URI",
+  "MONGODB_URL",
   "NODE_ENV",
   "SITE_URL",
   "VERCEL_ENV",
@@ -51,7 +52,6 @@ async function main() {
     }
 
     setEnvironment("NODE_ENV", "development");
-    assert.equal(usesMongoDatabase(), false);
     assert.equal(getSiteUrl().origin, "http://localhost:3000");
 
     setEnvironment(
@@ -68,13 +68,12 @@ async function main() {
     assert.throws(() => getSiteUrl(), /must use HTTPS/);
 
     setEnvironment("MONGODB_URI", undefined);
+    setEnvironment("MONGODB_URL", undefined);
     await assert.rejects(
       connectToDatabase(),
       /MONGODB_URI must be configured/,
     );
-    assert.equal(usesMongoDatabase(), true);
     setEnvironment("NODE_ENV", "development");
-    assert.equal(usesMongoDatabase(), false);
 
     assert.equal(
       hasIndex(ProductModel.schema.indexes(), "name", { unique: true }),

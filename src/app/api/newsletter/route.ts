@@ -1,7 +1,7 @@
 import { apiError, apiSuccess } from "@/lib/api-response";
 import { enforceRateLimit } from "@/lib/enforce-rate-limit";
 import { parseJson } from "@/lib/parse-json";
-import { createSubmissionId } from "@/lib/submission-json-store";
+import { createRecordId } from "@/lib/record-id";
 import { subscribeNewsletter } from "@/lib/data-store";
 import { newsletterSchema } from "@/utils/newsletter-schema";
 
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
 
     const email = parsed.data.email.toLowerCase();
     await subscribeNewsletter({
-      id: createSubmissionId(),
+      id: createRecordId(),
       email,
       createdAt: new Date(),
     });

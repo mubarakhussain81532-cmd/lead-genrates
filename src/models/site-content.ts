@@ -1,5 +1,5 @@
 import { model, models, Schema, type Model } from "mongoose";
-import type { SiteContentRecord } from "@/types/local-store";
+import type { SiteContentRecord } from "@/types/records";
 
 const officeSchema = new Schema(
   {

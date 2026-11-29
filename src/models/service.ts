@@ -1,5 +1,5 @@
 import { model, models, Schema, type Model } from "mongoose";
-import type { ServiceRecord } from "@/types/local-store";
+import type { ServiceRecord } from "@/types/records";
 import { serviceIconNames } from "@/lib/service-icon-names";
 
 const serviceSchema = new Schema<ServiceRecord>(

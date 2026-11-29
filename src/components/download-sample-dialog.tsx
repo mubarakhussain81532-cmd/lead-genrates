@@ -63,6 +63,19 @@ export default function DownloadSampleDialog({
     }
   }, [isOpen]);
 
+  if (!product.sampleAvailable) {
+    return (
+      <button
+        type="button"
+        disabled
+        title="This product does not have a safe sample file available."
+        className="inline-flex cursor-not-allowed items-center gap-2 rounded-full bg-slate-300 px-4 py-2.5 text-xs font-semibold text-white"
+      >
+        Download Sample <ArrowDownToLine size={14} />
+      </button>
+    );
+  }
+
   function openDialog() {
     if (successMessage) {
       reset({
@@ -124,7 +137,7 @@ export default function DownloadSampleDialog({
         onClick={openDialog}
         className="inline-flex items-center gap-2 rounded-full bg-[#087f75] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#05645d]"
       >
-        Download sample <ArrowDownToLine size={14} />
+        Download Sample <ArrowDownToLine size={14} />
       </button>
       <dialog
         ref={dialogRef}

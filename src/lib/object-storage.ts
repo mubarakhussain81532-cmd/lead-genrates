@@ -63,6 +63,9 @@ function getS3(): S3Cache {
 }
 
 export async function assertSampleExists(key: string): Promise<void> {
+  if (/^https?:\/\//i.test(key)) {
+    return;
+  }
   const storage = getS3();
   await storage.client.send(
     new HeadObjectCommand({ Bucket: storage.bucket, Key: key }),
@@ -129,6 +132,9 @@ export async function createSampleDownloadUrl(
   key: string,
   filename: string,
 ): Promise<string> {
+  if (/^https?:\/\//i.test(key)) {
+    return key;
+  }
   const storage = getS3();
   const command = new GetObjectCommand({
     Bucket: storage.bucket,
@@ -140,6 +146,9 @@ export async function createSampleDownloadUrl(
 }
 
 export async function createPublicProductImageUrl(image: string): Promise<string> {
+  if (/^https?:\/\//i.test(image)) {
+    return image;
+  }
   if (image.startsWith("/") && !image.startsWith("//")) {
     return image;
   }

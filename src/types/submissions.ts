@@ -1,4 +1,4 @@
-import type { EnquiryStatus } from "@/types/local-store";
+import type { EnquiryStatus } from "@/types/records";
 
 export type EnquirySubmission = {
   id: string;

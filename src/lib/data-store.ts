@@ -5,23 +5,14 @@ import type {
   ProductRecord,
   ServiceRecord,
   SiteContentRecord,
-} from "@/types/local-store";
+} from "@/types/records";
 import type {
   EnquirySubmission,
   SubmissionCollectionName,
   SubmissionCollections,
 } from "@/types/submissions";
-import type { EnquiryStatus } from "@/types/local-store";
-import {
-  DuplicateLocalRecordError,
-  readLocalStore,
-  updateLocalStore,
-} from "@/lib/local-json-store";
-import {
-  readSubmissionRecords as readLocalSubmissions,
-  updateSubmissionRecords as updateLocalSubmissions,
-} from "@/lib/submission-json-store";
-import { connectToDatabase, usesMongoDatabase } from "@/lib/mongodb";
+import type { EnquiryStatus } from "@/types/records";
+import { connectToDatabase } from "@/lib/mongodb";
 import { AdminModel } from "@/models/admin";
 import { AdminSessionModel } from "@/models/admin-session";
 import { ContactModel, EnquiryModel } from "@/models/enquiry";
@@ -45,9 +36,6 @@ function assertDuplicate(error: unknown, message: string): never {
 }
 
 export async function readProductRecords(): Promise<ProductRecord[]> {
-  if (!usesMongoDatabase()) {
-    return (await readLocalStore()).products;
-  }
   await connectToDatabase();
   return ProductModel.find().sort({ createdAt: -1 }).lean().exec();
 }
@@ -55,11 +43,6 @@ export async function readProductRecords(): Promise<ProductRecord[]> {
 export async function findProductById(
   id: string,
 ): Promise<ProductRecord | null> {
-  if (!usesMongoDatabase()) {
-    return (
-      (await readLocalStore()).products.find((item) => item._id === id) ?? null
-    );
-  }
   await connectToDatabase();
   return ProductModel.findById(id).lean().exec();
 }
@@ -67,15 +50,6 @@ export async function findProductById(
 export async function createProductRecord(
   record: ProductRecord,
 ): Promise<ProductRecord> {
-  if (!usesMongoDatabase()) {
-    return updateLocalStore((store) => {
-      if (store.products.some((item) => item.name === record.name)) {
-        throw new DuplicateLocalRecordError("Duplicate product name.");
-      }
-      store.products.push(record);
-      return record;
-    });
-  }
   await connectToDatabase();
   try {
     return await ProductModel.create(record).then((item) => item.toObject());
@@ -88,24 +62,6 @@ export async function updateProductRecord(
   id: string,
   updates: Partial<Omit<ProductRecord, "_id" | "createdAt">>,
 ): Promise<ProductRecord | null> {
-  if (!usesMongoDatabase()) {
-    return updateLocalStore((store) => {
-      const item = store.products.find((record) => record._id === id);
-      if (!item) {
-        return null;
-      }
-      if (
-        updates.name &&
-        store.products.some(
-          (record) => record._id !== id && record.name === updates.name,
-        )
-      ) {
-        throw new DuplicateLocalRecordError("Duplicate product name.");
-      }
-      Object.assign(item, updates);
-      return item;
-    });
-  }
   await connectToDatabase();
   try {
     return await ProductModel.findByIdAndUpdate(id, { $set: updates }, {
@@ -126,9 +82,6 @@ export async function deactivateProductRecord(
 }
 
 export async function readServiceRecords(): Promise<ServiceRecord[]> {
-  if (!usesMongoDatabase()) {
-    return (await readLocalStore()).services;
-  }
   await connectToDatabase();
   return ServiceModel.find().sort({ createdAt: -1 }).lean().exec();
 }
@@ -136,15 +89,6 @@ export async function readServiceRecords(): Promise<ServiceRecord[]> {
 export async function createServiceRecord(
   record: ServiceRecord,
 ): Promise<ServiceRecord> {
-  if (!usesMongoDatabase()) {
-    return updateLocalStore((store) => {
-      if (store.services.some((item) => item.slug === record.slug)) {
-        throw new DuplicateLocalRecordError("Duplicate service slug.");
-      }
-      store.services.push(record);
-      return record;
-    });
-  }
   await connectToDatabase();
   try {
     return await ServiceModel.create(record).then((item) => item.toObject());
@@ -157,24 +101,6 @@ export async function updateServiceRecord(
   id: string,
   updates: Partial<Omit<ServiceRecord, "_id" | "createdAt">>,
 ): Promise<ServiceRecord | null> {
-  if (!usesMongoDatabase()) {
-    return updateLocalStore((store) => {
-      const item = store.services.find((record) => record._id === id);
-      if (!item) {
-        return null;
-      }
-      if (
-        updates.slug &&
-        store.services.some(
-          (record) => record._id !== id && record.slug === updates.slug,
-        )
-      ) {
-        throw new DuplicateLocalRecordError("Duplicate service slug.");
-      }
-      Object.assign(item, updates, { updatedAt: new Date() });
-      return item;
-    });
-  }
   await connectToDatabase();
   try {
     return await ServiceModel.findByIdAndUpdate(
@@ -196,9 +122,6 @@ export async function deactivateServiceRecord(
 }
 
 export async function readSiteContentRecord(): Promise<SiteContentRecord | null> {
-  if (!usesMongoDatabase()) {
-    return (await readLocalStore()).siteContent;
-  }
   await connectToDatabase();
   return SiteContentModel.findById("public").lean().exec();
 }
@@ -206,12 +129,6 @@ export async function readSiteContentRecord(): Promise<SiteContentRecord | null>
 export async function writeSiteContentRecord(
   record: SiteContentRecord,
 ): Promise<SiteContentRecord> {
-  if (!usesMongoDatabase()) {
-    return updateLocalStore((store) => {
-      store.siteContent = record;
-      return record;
-    });
-  }
   await connectToDatabase();
   return SiteContentModel.findByIdAndUpdate(
     "public",
@@ -243,9 +160,6 @@ export async function readSubmissionRecords(
   | SubmissionCollections["download-requests"][]
   | SubmissionCollections["newsletter"][]
 > {
-  if (!usesMongoDatabase()) {
-    return readLocalSubmissions(collection);
-  }
   await connectToDatabase();
   switch (collection) {
     case "enquiries":
@@ -279,12 +193,6 @@ export async function createSubmissionRecord(
     | SubmissionCollections["download-requests"]
     | SubmissionCollections["newsletter"],
 ): Promise<void> {
-  if (!usesMongoDatabase()) {
-    await updateLocalSubmissions(collection, (records) => {
-      records.push(record);
-    });
-    return;
-  }
   await connectToDatabase();
   switch (collection) {
     case "enquiries":
@@ -307,15 +215,6 @@ export async function updateEnquiryStatusRecord(
   id: string,
   status: EnquiryStatus,
 ): Promise<EnquirySubmission | null> {
-  if (!usesMongoDatabase()) {
-    return updateLocalSubmissions(collection, (records) => {
-      const item = records.find((record) => record.id === id);
-      if (item) {
-        item.status = status;
-      }
-      return item ?? null;
-    });
-  }
   await connectToDatabase();
   const model = collection === "contact" ? ContactModel : EnquiryModel;
   return model
@@ -328,12 +227,6 @@ export async function deleteEnquiryRecord(
   collection: "contact" | "enquiries",
   id: string,
 ): Promise<EnquirySubmission | null> {
-  if (!usesMongoDatabase()) {
-    return updateLocalSubmissions(collection, (records) => {
-      const index = records.findIndex((record) => record.id === id);
-      return index < 0 ? null : records.splice(index, 1)[0];
-    });
-  }
   await connectToDatabase();
   const model = collection === "contact" ? ContactModel : EnquiryModel;
   return model.findOneAndDelete({ id }).lean().exec();
@@ -342,14 +235,6 @@ export async function deleteEnquiryRecord(
 export async function subscribeNewsletter(
   record: SubmissionCollections["newsletter"],
 ): Promise<void> {
-  if (!usesMongoDatabase()) {
-    await updateLocalSubmissions("newsletter", (records) => {
-      if (!records.some((item) => item.email === record.email)) {
-        records.push(record);
-      }
-    });
-    return;
-  }
   await connectToDatabase();
   try {
     await NewsletterModel.updateOne(
@@ -372,27 +257,11 @@ export async function subscribeNewsletter(
 export async function findAdminByEmail(
   email: string,
 ): Promise<AdminRecord | null> {
-  if (!usesMongoDatabase()) {
-    return (
-      (await readLocalStore()).admins.find((item) => item.email === email) ?? null
-    );
-  }
   await connectToDatabase();
   return AdminModel.findOne({ email }).select("+passwordHash").lean().exec();
 }
 
 export async function createAdminRecord(record: AdminRecord): Promise<void> {
-  if (!usesMongoDatabase()) {
-    await updateLocalStore((store) => {
-      if (store.admins.some((item) => item.email === record.email)) {
-        throw new DuplicateLocalRecordError(
-          "An administrator already uses that email address.",
-        );
-      }
-      store.admins.push(record);
-    });
-    return;
-  }
   await connectToDatabase();
   try {
     await AdminModel.create(record);
@@ -413,18 +282,6 @@ export async function createAdminSessionRecord(
     createdAt: Date;
   },
 ): Promise<AdminRecord | null> {
-  if (!usesMongoDatabase()) {
-    return updateLocalStore((store) => {
-      const admin = store.admins.find(
-        (item) => item._id === record.adminId && item.isActive,
-      );
-      if (!admin) {
-        return null;
-      }
-      store.adminSessions.push(record);
-      return admin;
-    });
-  }
   await connectToDatabase();
   const admin = await AdminModel.findOne({
     _id: record.adminId,
@@ -443,19 +300,6 @@ export async function findAdminBySessionTokenHash(
   tokenHash: string,
   now: Date,
 ): Promise<{ admin: AdminRecord; sessionId: string } | null> {
-  if (!usesMongoDatabase()) {
-    const store = await readLocalStore();
-    const session = store.adminSessions.find(
-      (item) => item.tokenHash === tokenHash && item.expiresAt > now,
-    );
-    if (!session) {
-      return null;
-    }
-    const admin = store.admins.find(
-      (item) => item._id === session.adminId && item.isActive,
-    );
-    return admin ? { admin, sessionId: session._id } : null;
-  }
   await connectToDatabase();
   const session = await AdminSessionModel.findOne({
     tokenHash,
@@ -478,27 +322,11 @@ export async function findAdminBySessionTokenHash(
 export async function revokeAdminSessionByTokenHash(
   tokenHash: string,
 ): Promise<void> {
-  if (!usesMongoDatabase()) {
-    await updateLocalStore((store) => {
-      store.adminSessions = store.adminSessions.filter(
-        (item) => item.tokenHash !== tokenHash,
-      );
-    });
-    return;
-  }
   await connectToDatabase();
   await AdminSessionModel.deleteOne({ tokenHash }).exec();
 }
 
 export async function removeAdminSessionById(id: string): Promise<void> {
-  if (!usesMongoDatabase()) {
-    await updateLocalStore((store) => {
-      store.adminSessions = store.adminSessions.filter(
-        (item) => item._id !== id,
-      );
-    });
-    return;
-  }
   await connectToDatabase();
   await AdminSessionModel.deleteOne({ _id: id }).exec();
 }

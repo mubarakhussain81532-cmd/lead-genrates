@@ -2,14 +2,14 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
-import { createLocalId } from "@/lib/local-json-store";
+import { createRecordId } from "@/lib/record-id";
 import {
   createAdminSessionRecord,
   findAdminBySessionTokenHash,
   revokeAdminSessionByTokenHash,
 } from "@/lib/data-store";
 import type { AdminIdentity } from "@/types/admin";
-import type { AdminRecord } from "@/types/local-store";
+import type { AdminRecord } from "@/types/records";
 
 const sessionDurationSeconds = 8 * 60 * 60;
 
@@ -51,7 +51,7 @@ export async function createAdminSession(
 ): Promise<{ token: string; identity: AdminIdentity }> {
   const token = randomBytes(32).toString("base64url");
   const admin = await createAdminSessionRecord({
-    _id: createLocalId(),
+    _id: createRecordId(),
     adminId,
     tokenHash: sessionTokenHash(token),
     expiresAt: new Date(Date.now() + sessionDurationSeconds * 1000),

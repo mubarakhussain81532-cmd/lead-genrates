@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 if (
   process.env.VERCEL_ENV === "production" &&
-  !process.env.MONGODB_URI?.trim()
+  !(process.env.MONGODB_URI?.trim() || process.env.MONGODB_URL?.trim())
 ) {
   throw new Error("MONGODB_URI must be configured for Vercel production.");
 }

@@ -21,7 +21,7 @@ export const uploadTicketSchema = z
 export const uploadCompletionSchema = z
   .object({
     kind: z.enum(["image", "sample"]),
-    key: z.string().trim().min(1).max(240),
+    key: z.string().trim().min(1).max(2048),
     contentType: z.string().trim().min(1).max(120),
     size: z.number().int().positive().max(20 * 1024 * 1024),
   })

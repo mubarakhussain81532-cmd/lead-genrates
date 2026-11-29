@@ -25,14 +25,12 @@ const cache = (globalForMongo.mongoCache ??= {
   promise: null,
 });
 
-export function usesMongoDatabase(): boolean {
-  return Boolean(process.env.MONGODB_URI?.trim()) || process.env.NODE_ENV === "production";
-}
-
 export async function connectToDatabase(): Promise<typeof mongoose> {
-  const uri = process.env.MONGODB_URI?.trim();
+  const uri =
+    process.env.MONGODB_URI?.trim() ||
+    process.env.MONGODB_URL?.trim();
   if (!uri) {
-    throw new Error("MONGODB_URI must be configured for production data access.");
+    throw new Error("MONGODB_URI must be configured for database access.");
   }
 
   if (cache.connection?.connection.readyState === 1) {

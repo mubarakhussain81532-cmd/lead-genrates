@@ -1,7 +1,7 @@
 import { loadEnvConfig } from "@next/env";
 import { databaseProducts } from "@/lib/marketing-content";
 import { createProductRecord, readProductRecords } from "@/lib/data-store";
-import { createLocalId } from "@/lib/local-json-store";
+import { createRecordId } from "@/lib/record-id";
 import { DuplicateRecordError } from "@/lib/duplicate-record";
 
 loadEnvConfig(process.cwd());
@@ -15,7 +15,7 @@ async function seedProducts() {
     }
     try {
       await createProductRecord({
-        _id: createLocalId(),
+        _id: createRecordId(),
         name: product.title,
         description: product.description,
         category: product.eyebrow,

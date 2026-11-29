@@ -1,5 +1,5 @@
 import { model, models, Schema, type Model } from "mongoose";
-import type { AdminSessionRecord } from "@/types/local-store";
+import type { AdminSessionRecord } from "@/types/records";
 
 const adminSessionSchema = new Schema<AdminSessionRecord>(
   {

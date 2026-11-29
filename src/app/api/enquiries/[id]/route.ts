@@ -3,7 +3,7 @@ import { authorizeAdmin } from "@/lib/admin-auth";
 import { parseJson } from "@/lib/parse-json";
 import { enquiryStatusSchema } from "@/utils/enquiry-schema";
 import { serializeSubmissionEnquiry } from "@/lib/api-serializers";
-import { isLocalId } from "@/lib/local-json-store";
+import { isRecordId } from "@/lib/record-id";
 import {
   deleteEnquiryRecord,
   readSubmissionRecords,
@@ -23,7 +23,7 @@ async function validateAdminAndId(
   if (unauthorized) {
     return unauthorized;
   }
-  if (!isLocalId(id)) {
+  if (!isRecordId(id)) {
     return apiError("Invalid enquiry ID.", 400);
   }
   return null;

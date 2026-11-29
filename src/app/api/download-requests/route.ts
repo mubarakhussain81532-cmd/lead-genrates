@@ -9,7 +9,11 @@ import {
   escapeSearchRegex,
   parseAdminListQuery,
 } from "@/lib/admin-query";
-import { createSubmissionId } from "@/lib/submission-json-store";
+import { createRecordId } from "@/lib/record-id";
+import {
+  getProductSampleFile,
+  hasSafeProductSample,
+} from "@/lib/product-files";
 import {
   createSubmissionRecord,
   findProductById,
@@ -42,7 +46,7 @@ export async function POST(request: Request) {
     }
 
     const downloadRequest: DownloadRequestSubmission = {
-      id: createSubmissionId(),
+      id: createRecordId(),
       name: input.name,
       email: input.email.toLowerCase(),
       phone: input.phone,
@@ -56,9 +60,10 @@ export async function POST(request: Request) {
     let message =
       "Your request has been received. The sample is not available right now; our team will follow up.";
 
-    if (product.sampleFile) {
+    const sampleFile = getProductSampleFile(product);
+    if (hasSafeProductSample(product) && sampleFile) {
       try {
-        await assertSampleExists(product.sampleFile);
+        await assertSampleExists(sampleFile.url);
         const expiresAt = Math.floor(Date.now() / 1000) + 5 * 60;
         const token = createDownloadToken(
           downloadRequest.id,

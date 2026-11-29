@@ -1,16 +1,16 @@
 import { model, models, Schema, type Model } from "mongoose";
-import { enquiryStatuses } from "@/utils/enquiry-schema";
+import { enquiryServices, enquiryStatuses } from "@/utils/enquiry-schema";
 import type { EnquirySubmission } from "@/types/submissions";
 
 const enquirySchema = new Schema<EnquirySubmission>(
   {
     id: { type: String, required: true, unique: true },
-    name: { type: String, required: true },
-    email: { type: String, required: true, lowercase: true },
-    phone: { type: String, required: true },
-    company: { type: String, required: true },
-    service: { type: String, required: true },
-    message: { type: String, required: true },
+    name: { type: String, required: true, trim: true, maxlength: 100 },
+    email: { type: String, required: true, lowercase: true, trim: true, maxlength: 254 },
+    phone: { type: String, required: true, trim: true, maxlength: 25 },
+    company: { type: String, required: true, trim: true, maxlength: 120, default: "" },
+    service: { type: String, required: true, enum: enquiryServices, trim: true },
+    message: { type: String, required: true, trim: true, minlength: 10, maxlength: 2000 },
     status: { type: String, enum: enquiryStatuses, required: true, default: "new" },
     createdAt: { type: Date, required: true, default: Date.now },
   },

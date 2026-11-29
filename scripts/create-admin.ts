@@ -3,7 +3,7 @@ import { hashPassword } from "../src/lib/password";
 import { createAdminSchema } from "../src/lib/admin-credentials";
 import { adminRoles } from "../src/types/admin";
 import { createAdminRecord } from "../src/lib/data-store";
-import { createLocalId } from "../src/lib/local-json-store";
+import { createRecordId } from "../src/lib/record-id";
 import { DuplicateRecordError } from "../src/lib/duplicate-record";
 
 loadEnvConfig(process.cwd());
@@ -86,7 +86,7 @@ async function main() {
 
   const passwordHash = await hashPassword(validated.data.password);
   await createAdminRecord({
-    _id: createLocalId(),
+    _id: createRecordId(),
     name: validated.data.name,
     email: validated.data.email,
     role: validated.data.role,

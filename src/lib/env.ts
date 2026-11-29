@@ -22,6 +22,12 @@ const smtpEnvSchema = z.object({
   ENQUIRY_NOTIFICATION_TO: z.string().trim().email().max(254),
 });
 
+const cloudinaryEnvSchema = z.object({
+  CLOUDINARY_CLOUD_NAME: z.string().trim().min(1),
+  CLOUDINARY_API_KEY: z.string().trim().min(1),
+  CLOUDINARY_API_SECRET: z.string().trim().min(1),
+});
+
 export function getSmtpEnv() {
   const parsed = smtpEnvSchema.parse({
     SMTP_HOST: process.env.SMTP_HOST,
@@ -72,5 +78,13 @@ export function getObjectStorageEnv() {
     S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
     S3_ENDPOINT: process.env.S3_ENDPOINT || undefined,
     S3_FORCE_PATH_STYLE: process.env.S3_FORCE_PATH_STYLE || "false",
+  });
+}
+
+export function getCloudinaryEnv() {
+  return cloudinaryEnvSchema.parse({
+    CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+    CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+    CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
   });
 }

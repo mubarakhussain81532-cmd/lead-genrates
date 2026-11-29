@@ -3,7 +3,7 @@ import { authorizeAdmin } from "@/lib/admin-auth";
 import { parseJson } from "@/lib/parse-json";
 import { serviceUpdateSchema } from "@/utils/admin-schemas";
 import { serializeService } from "@/lib/api-serializers";
-import { isLocalId } from "@/lib/local-json-store";
+import { isRecordId } from "@/lib/record-id";
 import {
   deactivateServiceRecord,
   updateServiceRecord,
@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     return unauthorized;
   }
   const { id } = await params;
-  if (!isLocalId(id)) {
+  if (!isRecordId(id)) {
     return apiError("Invalid service ID.", 400);
   }
   const parsed = await parseJson(request, serviceUpdateSchema);
@@ -47,7 +47,7 @@ export async function DELETE(request: Request, { params }: RouteContext) {
     return unauthorized;
   }
   const { id } = await params;
-  if (!isLocalId(id)) {
+  if (!isRecordId(id)) {
     return apiError("Invalid service ID.", 400);
   }
 

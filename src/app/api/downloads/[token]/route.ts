@@ -1,19 +1,15 @@
 import { apiError } from "@/lib/api-response";
 import { verifyDownloadToken } from "@/lib/download-token";
 import { enforceRateLimit } from "@/lib/enforce-rate-limit";
-import { createSampleDownloadUrl } from "@/lib/object-storage";
 import { findProductById, readSubmissionRecords } from "@/lib/data-store";
+import {
+  createProductSampleResponse,
+  hasSafeProductSample,
+} from "@/lib/product-files";
 
 type RouteContext = {
   params: Promise<{ token: string }>;
 };
-
-function getFilenameFromKey(key: string): string {
-  const filename = key.slice(key.lastIndexOf("/") + 1);
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(filename)
-    ? filename
-    : "business-database-sample";
-}
 
 export async function GET(request: Request, { params }: RouteContext) {
   const { token } = await params;
@@ -53,23 +49,12 @@ export async function GET(request: Request, { params }: RouteContext) {
       return apiError("This download link is invalid or has expired.", 401);
     }
 
-    if (!product?.isActive || !product.sampleFile) {
+    if (!product?.isActive || !hasSafeProductSample(product)) {
       return apiError("The sample file is no longer available.", 404);
     }
 
-    const signedUrl = await createSampleDownloadUrl(
-      product.sampleFile,
-      getFilenameFromKey(product.sampleFile),
-    );
-
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: signedUrl,
-        "Cache-Control": "no-store",
-        "Referrer-Policy": "no-referrer",
-      },
-    });
+    const sample = await createProductSampleResponse(product);
+    return sample ?? apiError("No safe sample is available for this product.", 404);
   } catch (error) {
     console.error("GET /api/downloads/[token] failed", error);
     return apiError("Unable to prepare this download right now.", 503);

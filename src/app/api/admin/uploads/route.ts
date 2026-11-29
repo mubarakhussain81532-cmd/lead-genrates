@@ -1,15 +1,9 @@
-import { randomUUID } from "node:crypto";
 import { apiError, apiSuccess } from "@/lib/api-response";
 import { authorizeAdmin } from "@/lib/admin-auth";
 import { enforceRateLimit } from "@/lib/enforce-rate-limit";
-import { createPrivateUploadUrl } from "@/lib/object-storage";
-import {
-  createUploadKey,
-  getUploadFileDetails,
-  type UploadKind,
-} from "@/lib/upload-files";
-import { uploadTicketSchema } from "@/utils/admin-schemas";
-import { parseJson } from "@/lib/parse-json";
+import { uploadToCloudinary } from "@/lib/cloudinary";
+import type { UploadKind } from "@/lib/upload-files";
+import { randomUUID } from "node:crypto";
 
 export async function POST(request: Request) {
   const unauthorized = await authorizeAdmin(request, ["superadmin", "admin"]);
@@ -31,33 +25,47 @@ export async function POST(request: Request) {
     return apiError("Upload kind must be image or sample.", 400);
   }
   const kind: UploadKind = kindValue;
-  const parsed = await parseJson(request, uploadTicketSchema);
-  if (!parsed.ok) {
-    return parsed.response;
+  const form = await request.formData();
+  const file = form.get("file");
+  if (!(file instanceof File)) {
+    return apiError("Choose a file to upload.", 400);
   }
 
-  const details = getUploadFileDetails(kind, parsed.data.contentType);
-  if (!details) {
-    return apiError(
-      kind === "image"
-        ? "Use a JPEG, PNG, or WebP image."
-        : "Use a PDF, XLS, or XLSX file.",
-      400,
-    );
-  }
-  if (parsed.data.size > details.maxBytes) {
-    return apiError("The uploaded file exceeds the size limit.", 413);
-  }
-
-  const key = createUploadKey(kind, randomUUID(), details.extension);
   try {
-    const upload = await createPrivateUploadUrl(key, parsed.data.contentType);
+    const upload = await uploadToCloudinary(kind, file);
+    if (kind === "sample") {
+      return apiSuccess(
+        {
+          key: upload.secure_url,
+          url: upload.secure_url,
+          kind,
+          file: {
+            id: randomUUID(),
+            name: file.name,
+            url: upload.secure_url,
+            contentType: file.type,
+            size: file.size,
+            uploadedAt: new Date().toISOString(),
+            approvedSample: false,
+          },
+        },
+        201,
+      );
+    }
     return apiSuccess(
-      { key, kind, ...upload, expiresInSeconds: 300 },
+      { key: upload.secure_url, url: upload.secure_url, kind },
       201,
     );
   } catch (error) {
-    console.error("POST /api/admin/uploads failed to create upload URL", error);
-    return apiError("Unable to prepare this upload right now.", 503);
+    const message =
+      error instanceof Error &&
+      ["The uploaded file type is not allowed.", "The uploaded file exceeds the size limit."].includes(error.message)
+        ? error.message
+        : "Unable to upload this file right now.";
+    if (message !== "Unable to upload this file right now.") {
+      return apiError(message, 400);
+    }
+    console.error("POST /api/admin/uploads failed");
+    return apiError(message, 503);
   }
 }
