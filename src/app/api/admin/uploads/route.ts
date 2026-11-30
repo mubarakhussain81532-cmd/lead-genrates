@@ -21,8 +21,8 @@ export async function POST(request: Request) {
   }
 
   const kindValue = new URL(request.url).searchParams.get("kind");
-  if (kindValue !== "image" && kindValue !== "sample") {
-    return apiError("Upload kind must be image or sample.", 400);
+  if (kindValue !== "image" && kindValue !== "sample" && kindValue !== "paid") {
+    return apiError("Upload kind must be image, sample, or paid.", 400);
   }
   const kind: UploadKind = kindValue;
   const form = await request.formData();
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
   try {
     const upload = await uploadToCloudinary(kind, file);
-    if (kind === "sample") {
+    if (kind === "sample" || kind === "paid") {
       return apiSuccess(
         {
           key: upload.secure_url,

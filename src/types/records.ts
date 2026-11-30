@@ -26,6 +26,13 @@ export type ProductRecord = {
   image: string;
   sampleFile: string | null;
   files?: ProductFileRecord[];
+  sampleFiles?: ProductFileRecord[];
+  overview?: string;
+  totalRecords?: number | null;
+  dataCoverage?: string;
+  availableFields?: string[];
+  benefits?: string[];
+  useCases?: string[];
   pricePaise?: number | null;
   originalPricePaise?: number | null;
   isActive: boolean;

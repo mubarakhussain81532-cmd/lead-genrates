@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { createMarketingMetadata } from "@/lib/marketing-metadata";
+import ContactInquiryPopup from "@/components/contact-inquiry-popup";
 import SiteFooter from "@/components/site-footer";
 import SiteHeader from "@/components/site-header";
 
@@ -16,6 +18,9 @@ export default function MarketingLayout({
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
+      <Suspense fallback={null}>
+        <ContactInquiryPopup />
+      </Suspense>
       <div className="flex-1">{children}</div>
       <SiteFooter />
     </div>

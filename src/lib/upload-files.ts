@@ -1,4 +1,4 @@
-export type UploadKind = "image" | "sample";
+export type UploadKind = "image" | "sample" | "paid";
 
 type UploadFileDetails = {
   extension: string;

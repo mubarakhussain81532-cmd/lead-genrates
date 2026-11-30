@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import DownloadSampleDialog from "@/components/download-sample-dialog";
+import DirectSampleDownload from "@/components/direct-sample-download";
+import ProductDetailsDialog from "@/components/product-details-dialog";
 import { apiClient } from "@/lib/axios";
 import type { PublicProduct } from "@/types/api";
 
@@ -151,13 +152,8 @@ export default function ProductDetails({ productId }: { productId: string }) {
                 : "Purchase Now - Files unavailable"}
             </button>
           )}
-          <DownloadSampleDialog product={product} />
-          <a
-            href="#details"
-            className="inline-flex items-center justify-center rounded-full border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            Read More Details
-          </a>
+          <DirectSampleDownload product={product} />
+          <ProductDetailsDialog product={product} />
         </div>
         <section id="details" className="mt-8 rounded-2xl border border-slate-200 p-6">
           <h2 className="text-lg font-semibold text-slate-950">

@@ -25,6 +25,13 @@ export type PublicProduct = {
   category: string;
   image: string;
   files: PublicProductFile[];
+  sampleFiles: PublicProductFile[];
+  overview: string;
+  totalRecords: number | null;
+  dataCoverage: string;
+  availableFields: string[];
+  benefits: string[];
+  useCases: string[];
   pricePaise: number | null;
   originalPricePaise: number | null;
   discountPercent: number | null;
@@ -36,4 +43,5 @@ export type PublicProduct = {
 
 export type AdminProduct = PublicProduct & {
   files: AdminProductFile[];
+  sampleFiles: AdminProductFile[];
 };

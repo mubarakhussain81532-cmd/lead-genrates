@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowDownToLine, ArrowUpRight, Boxes, MessageSquareText, Sparkles, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AdminAlert, AdminPageHeading } from "@/components/admin/admin-ui";
@@ -28,14 +29,14 @@ type DashboardData = {
 };
 
 const statCards = [
-  { key: "totalEnquiries", label: "Total enquiries", icon: MessageSquareText, color: "bg-blue-50 text-blue-700" },
-  { key: "newEnquiries", label: "New enquiries", icon: Sparkles, color: "bg-violet-50 text-violet-700" },
-  { key: "contactedEnquiries", label: "Contacted", icon: UsersRound, color: "bg-amber-50 text-amber-700" },
-  { key: "convertedEnquiries", label: "Converted", icon: ArrowUpRight, color: "bg-emerald-50 text-emerald-700" },
-  { key: "contactSubmissions", label: "Contact submissions", icon: MessageSquareText, color: "bg-indigo-50 text-indigo-700" },
-  { key: "totalProducts", label: "Active products", icon: Boxes, color: "bg-cyan-50 text-cyan-700" },
-  { key: "totalDownloads", label: "Sample requests", icon: ArrowDownToLine, color: "bg-rose-50 text-rose-700" },
-  { key: "newsletterSubscriptions", label: "Newsletter subscribers", icon: UsersRound, color: "bg-teal-50 text-teal-700" },
+  { key: "totalEnquiries", label: "Total enquiries", icon: MessageSquareText, color: "bg-blue-50 text-blue-700", href: "/admin/enquiries" },
+  { key: "newEnquiries", label: "New enquiries", icon: Sparkles, color: "bg-violet-50 text-violet-700", href: "/admin/enquiries?status=new" },
+  { key: "contactedEnquiries", label: "Contacted", icon: UsersRound, color: "bg-amber-50 text-amber-700", href: "/admin/enquiries?status=in_progress" },
+  { key: "convertedEnquiries", label: "Converted", icon: ArrowUpRight, color: "bg-emerald-50 text-emerald-700", href: "/admin/enquiries?status=converted" },
+  { key: "contactSubmissions", label: "Contact submissions", icon: MessageSquareText, color: "bg-indigo-50 text-indigo-700", href: "/admin/enquiries?type=contact" },
+  { key: "totalProducts", label: "Active products", icon: Boxes, color: "bg-cyan-50 text-cyan-700", href: "/admin/products?active=true" },
+  { key: "totalDownloads", label: "Sample requests", icon: ArrowDownToLine, color: "bg-rose-50 text-rose-700", href: "/admin/downloads" },
+  { key: "newsletterSubscriptions", label: "Newsletter subscribers", icon: UsersRound, color: "bg-teal-50 text-teal-700", href: "/admin/subscribers" },
 ] as const;
 
 function TrendChart({ points }: { points: DashboardData["trend"] }) {
@@ -133,8 +134,12 @@ export default function DashboardOverview() {
       {data && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {statCards.map(({ key, label, icon: Icon, color }) => (
-              <article key={key} className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+            {statCards.map(({ key, label, icon: Icon, color, href }) => (
+              <Link
+                key={key}
+                href={href}
+                className="group cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#add7cd] hover:shadow-[0_18px_35px_-20px_rgba(15,23,42,0.35)] sm:p-6"
+              >
                 <div className="flex items-start justify-between">
                   <span className="text-xs font-medium text-slate-500">{label}</span>
                   <span className={`grid size-9 place-items-center rounded-xl ${color}`}><Icon size={17} /></span>
@@ -143,7 +148,7 @@ export default function DashboardOverview() {
                   {data.stats[key].toLocaleString()}
                 </p>
                 <p className="mt-1 text-[10px] text-slate-400">Current total</p>
-              </article>
+              </Link>
             ))}
           </div>
           <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">

@@ -27,6 +27,10 @@ export async function GET(request: Request) {
   }
   const url = new URL(request.url);
   const status = url.searchParams.get("status");
+  const type = url.searchParams.get("type") ?? "all";
+  if (!["all", "contact", "enquiry"].includes(type)) {
+    return apiError("Invalid enquiry collection filter.", 400);
+  }
   if (status && !enquiryStatuses.includes(status as (typeof enquiryStatuses)[number])) {
     return apiError("Invalid enquiry status.", 400);
   }
@@ -39,7 +43,13 @@ export async function GET(request: Request) {
     const search = query.search
       ? new RegExp(escapeSearchRegex(query.search), "i")
       : null;
-    const matching = [...enquiries, ...contacts]
+    const matching = (
+      type === "contact"
+        ? contacts
+        : type === "enquiry"
+          ? enquiries
+          : [...enquiries, ...contacts]
+    )
       .filter((enquiry) => {
         if (status && enquiry.status !== status) {
           return false;

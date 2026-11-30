@@ -52,9 +52,14 @@ export async function uploadToCloudinary(
   }
 
   const timestamp = Math.floor(Date.now() / 1000).toString();
-  const folder = kind === "image" ? "lead-generator/products/images" : "lead-generator/samples";
+  const folder =
+    kind === "image"
+      ? "lead-generator/products/images"
+      : kind === "paid"
+        ? "lead-generator/paid"
+        : "lead-generator/samples";
   const publicId = `${folder}/${randomUUID()}.${details.extension}`;
-  const deliveryType = kind === "sample" ? "authenticated" : undefined;
+  const deliveryType = kind === "sample" || kind === "paid" ? "authenticated" : undefined;
   const signedParams = {
     public_id: publicId,
     timestamp,
@@ -99,7 +104,7 @@ export async function uploadToCloudinary(
       ? result.resource_type
       : "raw";
   if (
-    kind === "sample" &&
+    (kind === "sample" || kind === "paid") &&
     (uploadedType !== "authenticated" ||
       uploadedResourceType !== "raw" ||
       !isAuthenticatedRawUrl(result.secure_url, env.CLOUDINARY_CLOUD_NAME))

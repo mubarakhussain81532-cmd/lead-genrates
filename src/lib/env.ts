@@ -34,10 +34,14 @@ export function getSmtpEnv() {
     SMTP_PORT: process.env.SMTP_PORT,
     SMTP_SECURE: process.env.SMTP_SECURE || "false",
     SMTP_REQUIRE_TLS: process.env.SMTP_REQUIRE_TLS || "true",
-    SMTP_USER: process.env.SMTP_USER,
-    SMTP_PASSWORD: process.env.SMTP_PASSWORD,
-    SMTP_FROM: process.env.SMTP_FROM,
-    ENQUIRY_NOTIFICATION_TO: process.env.ENQUIRY_NOTIFICATION_TO,
+    SMTP_USER: process.env.SMTP_USER || process.env.EMAIL_USER,
+    SMTP_PASSWORD: process.env.SMTP_PASSWORD || process.env.EMAIL_PASS,
+    SMTP_FROM:
+      process.env.SMTP_FROM ||
+      process.env.EMAIL_USER ||
+      process.env.SMTP_USER,
+    ENQUIRY_NOTIFICATION_TO:
+      process.env.ENQUIRY_NOTIFICATION_TO || process.env.ADMIN_EMAIL,
   });
 
   const config = {

@@ -3,13 +3,29 @@ import "server-only";
 import { apiError, apiSuccess } from "@/lib/api-response";
 import { enforceRateLimit } from "@/lib/enforce-rate-limit";
 import { getSmtpEnv } from "@/lib/env";
-import { sendEnquiryNotification } from "@/lib/enquiry-email";
+import {
+  sendCustomerEnquiryConfirmation,
+  sendEnquiryNotification,
+} from "@/lib/enquiry-email";
 import { parseJson } from "@/lib/parse-json";
 import { createSubmissionRecord } from "@/lib/data-store";
 import { createRecordId } from "@/lib/record-id";
 import type { EnquirySubmission } from "@/types/submissions";
 import { enquirySchema } from "@/utils/enquiry-schema";
 import type { SubmissionCollectionName } from "@/types/submissions";
+
+function logEmailFailure(emailType: string, error: unknown) {
+  const errorCode =
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string"
+      ? error.code
+      : "UNKNOWN";
+  console.error(
+    `${emailType} delivery failed after the enquiry was saved (code: ${errorCode}).`,
+  );
+}
 
 export async function submitPublicEnquiry(
   request: Request,
@@ -45,14 +61,26 @@ export async function submitPublicEnquiry(
     await createSubmissionRecord(collection, enquiry);
 
     let emailNotificationSent = false;
+    let smtp: ReturnType<typeof getSmtpEnv> | null = null;
     try {
-      await sendEnquiryNotification(enquiry, getSmtpEnv());
-      emailNotificationSent = true;
+      smtp = getSmtpEnv();
     } catch (error) {
-      console.error(
-        `The ${collection} was saved, but SMTP notification delivery failed`,
-        error,
-      );
+      logEmailFailure("SMTP configuration", error);
+    }
+
+    if (smtp) {
+      try {
+        await sendEnquiryNotification(enquiry, smtp);
+        emailNotificationSent = true;
+      } catch (error) {
+        logEmailFailure("Admin notification", error);
+      }
+
+      try {
+        await sendCustomerEnquiryConfirmation(enquiry, smtp);
+      } catch (error) {
+        logEmailFailure("Customer confirmation", error);
+      }
     }
 
     return apiSuccess(

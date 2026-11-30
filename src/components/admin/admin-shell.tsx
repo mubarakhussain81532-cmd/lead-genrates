@@ -14,6 +14,7 @@ import {
   Menu,
   MessageSquareText,
   Settings2,
+  UsersRound,
   X,
 } from "lucide-react";
 import { apiClient } from "@/lib/axios";
@@ -25,6 +26,7 @@ const navigation = [
   { href: "/admin/products", label: "Database products", icon: Boxes, managersOnly: true },
   { href: "/admin/services", label: "Services", icon: BriefcaseBusiness, managersOnly: true },
   { href: "/admin/downloads", label: "Downloads", icon: FileText },
+  { href: "/admin/subscribers", label: "Subscribers", icon: UsersRound },
   { href: "/admin/content", label: "Website content", icon: Settings2, managersOnly: true },
 ];
 

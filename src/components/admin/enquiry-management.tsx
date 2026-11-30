@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   AdminAlert,
@@ -49,10 +50,17 @@ function getErrorMessage(error: unknown): string {
 }
 
 export default function EnquiryManagement() {
+  const searchParams = useSearchParams();
+  const initialStatus = searchParams.get("status");
+  const collectionType = searchParams.get("type");
   const [data, setData] = useState<EnquiryResponse | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+  const [status, setStatus] = useState(
+    statuses.includes(initialStatus as (typeof statuses)[number])
+      ? (initialStatus as (typeof statuses)[number])
+      : "all",
+  );
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -61,7 +69,13 @@ export default function EnquiryManagement() {
     const controller = new AbortController();
     apiClient
       .get<EnquiryResponse>("/enquiries", {
-        params: { page, limit: 20, q: search || undefined, status: status === "all" ? undefined : status },
+        params: {
+          page,
+          limit: 20,
+          q: search || undefined,
+          status: status === "all" ? undefined : status,
+          type: collectionType === "contact" ? "contact" : "all",
+        },
         signal: controller.signal,
       })
       .then(({ data: result }) => {
@@ -79,14 +93,18 @@ export default function EnquiryManagement() {
         }
       });
     return () => controller.abort();
-  }, [page, search, status]);
+  }, [page, search, status, collectionType]);
 
   return (
     <>
       <AdminPageHeading
         eyebrow="Customer pipeline"
-        title="Enquiries"
-        description="Review new business requests, follow progress, and keep the pipeline current."
+        title={collectionType === "contact" ? "Contact submissions" : "Enquiries"}
+        description={
+          collectionType === "contact"
+            ? "Review contact form submissions and follow up with customers."
+            : "Review new business requests, follow progress, and keep the pipeline current."
+        }
       />
       {error && <AdminAlert>{error}</AdminAlert>}
       <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">

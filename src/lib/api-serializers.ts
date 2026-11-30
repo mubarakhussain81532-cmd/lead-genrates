@@ -9,6 +9,7 @@ import type {
 import type { EnquirySubmission } from "@/types/submissions";
 import {
   getProductFiles,
+  getProductSampleFiles,
   hasPrivateProductFiles,
   hasSafeProductSample,
 } from "@/lib/product-files";
@@ -43,6 +44,7 @@ export function serializeSubmissionEnquiry(enquiry: EnquirySubmission) {
 
 export async function serializePublicProduct(product: ProductRecord) {
   const files = getProductFiles(product);
+  const sampleFiles = getProductSampleFiles(product);
   const discountPercent =
     product.pricePaise &&
     product.originalPricePaise &&
@@ -70,6 +72,23 @@ export async function serializePublicProduct(product: ProductRecord) {
         : {}),
       approvedSample: file.approvedSample,
     })),
+    sampleFiles: sampleFiles.map((file) => ({
+      id: file.id,
+      name: file.name,
+      format: file.name.split(".").at(-1)?.toUpperCase() ?? "FILE",
+      ...(file.contentType ? { contentType: file.contentType } : {}),
+      ...(file.size !== undefined ? { size: file.size } : {}),
+      ...(file.uploadedAt
+        ? { uploadedAt: file.uploadedAt.toISOString() }
+        : {}),
+      approvedSample: file.approvedSample,
+    })),
+    overview: product.overview ?? "",
+    totalRecords: product.totalRecords ?? null,
+    dataCoverage: product.dataCoverage ?? "",
+    availableFields: product.availableFields ?? [],
+    benefits: product.benefits ?? [],
+    useCases: product.useCases ?? [],
     pricePaise: product.pricePaise ?? null,
     originalPricePaise: product.originalPricePaise ?? null,
     discountPercent,
@@ -82,6 +101,7 @@ export async function serializePublicProduct(product: ProductRecord) {
 
 export async function serializeAdminProduct(product: ProductRecord) {
   const files = getProductFiles(product);
+  const sampleFiles = getProductSampleFiles(product);
   return {
     ...(await serializePublicProduct(product)),
     isActive: product.isActive,
@@ -97,6 +117,19 @@ export async function serializeAdminProduct(product: ProductRecord) {
         : {}),
       approvedSample: file.approvedSample,
       downloadUrl: `/api/admin/products/${encodeURIComponent(product._id)}/files/${encodeURIComponent(file.id)}`,
+    })),
+    sampleFiles: sampleFiles.map((file) => ({
+      id: file.id,
+      name: file.name,
+      url: file.url,
+      format: file.name.split(".").at(-1)?.toUpperCase() ?? "FILE",
+      ...(file.contentType ? { contentType: file.contentType } : {}),
+      ...(file.size !== undefined ? { size: file.size } : {}),
+      ...(file.uploadedAt
+        ? { uploadedAt: file.uploadedAt.toISOString() }
+        : {}),
+      approvedSample: file.approvedSample,
+      downloadUrl: `/api/products/${encodeURIComponent(product._id)}/samples/${encodeURIComponent(file.id)}`,
     })),
   };
 }

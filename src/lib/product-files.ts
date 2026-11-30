@@ -37,10 +37,14 @@ function getContentTypeFromName(name: string): string | undefined {
 }
 
 export function getProductFiles(product: ProductRecord): ProductFileRecord[] {
-  const files = [...(product.files ?? [])];
+  return [...(product.files ?? [])];
+}
+
+export function getProductSampleFiles(product: ProductRecord): ProductFileRecord[] {
+  const files = [...(product.sampleFiles ?? [])];
   if (
     product.sampleFile &&
-    !files.some((file) => file.url === product.sampleFile)
+    !files.some((sample) => sample.url === product.sampleFile)
   ) {
     const name = getFileNameFromReference(product.sampleFile);
     files.push({
@@ -51,6 +55,19 @@ export function getProductFiles(product: ProductRecord): ProductFileRecord[] {
       uploadedAt: product.createdAt,
       approvedSample: true,
     });
+  }
+  for (const file of getProductFiles(product)) {
+    if (
+      ["csv", "xlsx", "xls", "pdf"].includes(getExtension(file)) &&
+      !files.some((sample) => sample.id === file.id || sample.url === file.url)
+    ) {
+      if (
+        getExtension(file) !== "pdf" ||
+        file.approvedSample
+      ) {
+        files.push(file);
+      }
+    }
   }
   return files;
 }
@@ -101,9 +118,9 @@ function getExtension(file: ProductFileRecord): string {
 export function getProductSampleFile(
   product: ProductRecord,
 ): ProductFileRecord | null {
-  const files = getProductFiles(product);
+  const files = getProductSampleFiles(product);
   return (
-    files.find((file) => ["csv", "xlsx"].includes(getExtension(file))) ??
+    files.find((file) => ["csv", "xlsx", "xls"].includes(getExtension(file))) ??
     files.find(
       (file) => getExtension(file) === "pdf" && file.approvedSample,
     ) ??
@@ -112,11 +129,10 @@ export function getProductSampleFile(
 }
 
 export function hasSafeProductSample(product: ProductRecord): boolean {
-  const file = getProductSampleFile(product);
-  return Boolean(
-    file &&
+  return getProductSampleFiles(product).some(
+    (file) =>
       isPrivateProductFile(file) &&
-      (["csv", "xlsx"].includes(getExtension(file)) ||
+      (["csv", "xlsx", "xls"].includes(getExtension(file)) ||
         (getExtension(file) === "pdf" && file.approvedSample)),
   );
 }

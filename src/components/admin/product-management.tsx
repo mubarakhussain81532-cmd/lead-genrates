@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
 import { Plus, Pencil, ToggleLeft, ToggleRight, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
@@ -29,6 +30,12 @@ const productEditorSchema = z
     originalPrice: z
       .string()
       .regex(/^\d{0,8}(?:\.\d{0,2})?$/, "Enter a valid original price."),
+    overview: z.string().trim().max(4000),
+    totalRecords: z.string().regex(/^\d{0,9}$/, "Enter a valid record count."),
+    dataCoverage: z.string().trim().max(1000),
+    availableFields: z.string().max(5000),
+    benefits: z.string().max(5000),
+    useCases: z.string().max(5000),
     isActive: z.boolean(),
   })
   .superRefine((values, context) => {
@@ -113,10 +120,13 @@ function formatFileSize(size?: number): string {
 }
 
 export default function ProductManagement() {
+  const searchParams = useSearchParams();
   const [data, setData] = useState<ProductList | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [active, setActive] = useState("all");
+  const [active, setActive] = useState(
+    searchParams.get("active") === "true" ? "true" : "all",
+  );
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -252,6 +262,11 @@ export default function ProductManagement() {
                     ) : (
                       <span className="mt-1 block text-[11px]">No files added</span>
                     )}
+                    {item.sampleFiles?.length ? (
+                      <p className="mt-2 text-[11px] font-medium text-emerald-700">
+                        Free samples: {item.sampleFiles.map((file) => file.name).join(", ")}
+                      </p>
+                    ) : null}
                   </td>
                   <td className="px-5 py-4"><StatusPill status={item.isActive ? "active" : "inactive"} /></td>
                   <td className="px-5 py-4">
@@ -319,7 +334,9 @@ function ProductEditor({
 }) {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [selectedSamples, setSelectedSamples] = useState<File[]>([]);
   const [files, setFiles] = useState<ProductFileInput[]>(item?.files ?? []);
+  const [sampleFiles, setSampleFiles] = useState<ProductFileInput[]>(item?.sampleFiles ?? []);
   const [uploadError, setUploadError] = useState("");
   const [saving, setSaving] = useState(false);
   const {
@@ -336,6 +353,12 @@ function ProductEditor({
           price: priceFromPaise(item.pricePaise),
           originalPrice: priceFromPaise(item.originalPricePaise),
           isActive: item.isActive,
+          overview: item.overview ?? "",
+          totalRecords: item.totalRecords?.toString() ?? "",
+          dataCoverage: item.dataCoverage ?? "",
+          availableFields: (item.availableFields ?? []).join("\n"),
+          benefits: (item.benefits ?? []).join("\n"),
+          useCases: (item.useCases ?? []).join("\n"),
         }
       : {
           name: "",
@@ -344,10 +367,16 @@ function ProductEditor({
           price: "",
           originalPrice: "",
           isActive: true,
+          overview: "",
+          totalRecords: "",
+          dataCoverage: "",
+          availableFields: "",
+          benefits: "",
+          useCases: "",
         },
   });
 
-  async function upload(file: File, kind: "image" | "sample"): Promise<string> {
+  async function upload(file: File, kind: "image" | "sample" | "paid"): Promise<string> {
     const form = new FormData();
     form.append("file", file);
     const { data } = await apiClient.post<{
@@ -360,12 +389,15 @@ function ProductEditor({
     return data.key;
   }
 
-  async function uploadProductFile(file: File): Promise<ProductFileInput> {
+  async function uploadProductFile(
+    file: File,
+    kind: "sample" | "paid",
+  ): Promise<ProductFileInput> {
     const form = new FormData();
     form.append("file", file);
     const { data } = await apiClient.post<{
       file: ProductFileInput;
-    }>("/admin/uploads?kind=sample", form);
+    }>(`/admin/uploads?kind=${kind}`, form);
     return data.file;
   }
 
@@ -373,12 +405,8 @@ function ProductEditor({
     setFiles((current) => current.filter((file) => file.id !== id));
   }
 
-  function updateApprovedSample(id: string, approvedSample: boolean) {
-    setFiles((current) =>
-      current.map((file) =>
-        file.id === id ? { ...file, approvedSample } : file,
-      ),
-    );
+  function removeSampleFile(id: string) {
+    setSampleFiles((current) => current.filter((file) => file.id !== id));
   }
 
   function addSelectedFiles(event: React.ChangeEvent<HTMLInputElement>) {
@@ -390,6 +418,21 @@ function ProductEditor({
     setSelectedFiles((current) => [...current, ...incoming.slice(0, available)]);
     if (incoming.length > available) {
       setUploadError("A product can contain up to 20 files.");
+    } else {
+      setUploadError("");
+    }
+    event.currentTarget.value = "";
+  }
+
+  function addSelectedSamples(event: React.ChangeEvent<HTMLInputElement>) {
+    const incoming = Array.from(event.currentTarget.files ?? []);
+    const available = Math.max(
+      0,
+      20 - sampleFiles.length - selectedSamples.length,
+    );
+    setSelectedSamples((current) => [...current, ...incoming.slice(0, available)]);
+    if (incoming.length > available) {
+      setUploadError("A product can contain up to 20 free sample files.");
     } else {
       setUploadError("");
     }
@@ -410,13 +453,27 @@ function ProductEditor({
     try {
       let nextFiles = [...files];
       for (const selectedFile of selectedFiles) {
-        const uploaded = await uploadProductFile(selectedFile);
+        const uploaded = await uploadProductFile(selectedFile, "paid");
         nextFiles = [...nextFiles, uploaded];
         setFiles(nextFiles);
         setSelectedFiles((current) =>
           current.filter((file) => file !== selectedFile),
         );
       }
+      let nextSamples = [...sampleFiles];
+      for (const selectedFile of selectedSamples) {
+        const uploaded = await uploadProductFile(selectedFile, "sample");
+        nextSamples = [...nextSamples, uploaded];
+        setSampleFiles(nextSamples);
+        setSelectedSamples((current) =>
+          current.filter((file) => file !== selectedFile),
+        );
+      }
+      const lines = (value: string) =>
+        value
+          .split(/\r?\n/)
+          .map((item) => item.trim())
+          .filter(Boolean);
 
       const payload: Record<string, unknown> = {
         name: values.name,
@@ -437,6 +494,23 @@ function ProductEditor({
             approvedSample,
           }),
         ),
+        sampleFiles: nextSamples.map(
+          ({ id, name, url, contentType, size, uploadedAt, approvedSample }) => ({
+            id,
+            name,
+            url,
+            ...(contentType ? { contentType } : {}),
+            ...(size !== undefined ? { size } : {}),
+            ...(uploadedAt ? { uploadedAt } : {}),
+            approvedSample,
+          }),
+        ),
+        overview: values.overview,
+        totalRecords: values.totalRecords ? Number(values.totalRecords) : null,
+        dataCoverage: values.dataCoverage,
+        availableFields: lines(values.availableFields),
+        benefits: lines(values.benefits),
+        useCases: lines(values.useCases),
       };
       if (imageFile) payload.image = await upload(imageFile, "image");
       if (item) {
@@ -475,6 +549,28 @@ function ProductEditor({
           <FormField label="Description" error={errors.description?.message}>
             <textarea {...register("description")} className={adminTextareaClass} rows={4} />
           </FormField>
+          <FormField label="Database overview" error={errors.overview?.message}>
+            <textarea {...register("overview")} className={adminTextareaClass} rows={4} />
+          </FormField>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <FormField label="Total records" error={errors.totalRecords?.message}>
+              <input type="number" min="0" {...register("totalRecords")} className={adminInputClass} />
+            </FormField>
+            <FormField label="Data coverage" error={errors.dataCoverage?.message}>
+              <input {...register("dataCoverage")} className={adminInputClass} placeholder="Example: India, Pan-India, or state-wise" />
+            </FormField>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <FormField label="Available fields (one per line)" error={errors.availableFields?.message}>
+              <textarea {...register("availableFields")} className={adminTextareaClass} rows={5} />
+            </FormField>
+            <FormField label="Benefits (one per line)" error={errors.benefits?.message}>
+              <textarea {...register("benefits")} className={adminTextareaClass} rows={5} />
+            </FormField>
+            <FormField label="Use cases (one per line)" error={errors.useCases?.message}>
+              <textarea {...register("useCases")} className={adminTextareaClass} rows={5} />
+            </FormField>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Product price (INR)" error={errors.price?.message}>
             <input
@@ -500,7 +596,7 @@ function ProductEditor({
             />
           </FormField>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <FormField label={item ? "Replace product image (optional)" : "Product image (JPEG, PNG, WebP; up to 5 MB)"}>
               <span className="flex min-h-11 items-center gap-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-normal text-slate-500">
                 <Upload size={15} />
@@ -508,7 +604,7 @@ function ProductEditor({
               </span>
               {imageFile && <span className="mt-1 block text-[10px] text-slate-500">{imageFile.name}</span>}
             </FormField>
-            <FormField label="Database files (CSV, PDF, XLS, XLSX; up to 20 MB each)">
+            <FormField label="Paid database files (CSV, PDF, XLS, XLSX; up to 20 MB each)">
               <span className="flex min-h-11 items-center gap-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-normal text-slate-500">
                 <Upload size={15} />
                 <input
@@ -516,6 +612,18 @@ function ProductEditor({
                   multiple
                   accept=".csv,.pdf,.xls,.xlsx,text/csv,application/csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   onChange={addSelectedFiles}
+                  className="min-w-0 flex-1 text-[11px]"
+                />
+              </span>
+            </FormField>
+            <FormField label="Free sample files (CSV, PDF, XLS, XLSX; up to 20 MB each)">
+              <span className="flex min-h-11 items-center gap-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-normal text-slate-500">
+                <Upload size={15} />
+                <input
+                  type="file"
+                  multiple
+                  accept=".csv,.pdf,.xls,.xlsx,text/csv,application/csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  onChange={addSelectedSamples}
                   className="min-w-0 flex-1 text-[11px]"
                 />
               </span>
@@ -543,18 +651,6 @@ function ProductEditor({
                     </span>
                   </span>
                   <span className="flex items-center gap-2">
-                    {file.name.split(".").at(-1)?.toLowerCase() === "pdf" && (
-                      <label className="flex items-center gap-1 text-[10px] text-slate-600">
-                        <input
-                          type="checkbox"
-                          checked={file.approvedSample}
-                          onChange={(event) =>
-                            updateApprovedSample(file.id, event.target.checked)
-                          }
-                        />
-                        Approved PDF sample
-                      </label>
-                    )}
                     {file.downloadUrl ? (
                       <a
                         href={file.downloadUrl}
@@ -594,6 +690,41 @@ function ProductEditor({
                       )
                     }
                     aria-label={`Remove ${file.name} from upload queue`}
+                    className="grid size-7 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {(sampleFiles.length > 0 || selectedSamples.length > 0) && (
+            <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
+              <p className="text-xs font-semibold text-slate-700">
+                Free sample files ({sampleFiles.length + selectedSamples.length})
+              </p>
+              {sampleFiles.map((file) => (
+                <div key={file.id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
+                  <span className="min-w-0 truncate text-xs font-medium text-slate-800">
+                    {file.name} · {file.name.split(".").at(-1)?.toUpperCase() ?? "FILE"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeSampleFile(file.id)}
+                    aria-label={`Remove sample ${file.name}`}
+                    className="grid size-7 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+              {selectedSamples.map((file) => (
+                <div key={`${file.name}-${file.lastModified}`} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs text-slate-700">
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSamples((current) => current.filter((selected) => selected !== file))}
+                    aria-label={`Remove ${file.name} from sample upload queue`}
                     className="grid size-7 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-rose-50 hover:text-rose-700"
                   >
                     <X size={14} />
